@@ -161,6 +161,9 @@ if(localStorage.getItem('theme')==='light') document.documentElement.classList.a
       Import Quality Profile
       <input type="file" id="profileInput" accept=".xml" class="hidden">
     </label>
+    <button onclick="restoreDefaultRules()" class="bg-emerald-700 hover:bg-emerald-600 text-white text-sm px-4 py-1.5 rounded-lg transition-colors font-medium">
+      Restore Default Rules
+    </button>
   </div>
 </header>
 
@@ -542,6 +545,7 @@ function beautifyXml() {
 }
 
 // ── Profile Import ─────────────────────────────────────────────────────────
+document.getElementById('profileInput').addEventListener('click', function() { this.value = ''; });
 document.getElementById('profileInput').addEventListener('change', async (e) => {
   const file = e.target.files[0]; if (!file) return;
   const text = await file.text();
@@ -566,6 +570,13 @@ async function clearProfile() {
   document.getElementById('profileStatus').classList.add('hidden');
   buildPatternDropdown(); onFilepathChanged();
   showToast('Profile cleared');
+}
+async function restoreDefaultRules() {
+  const res = await fetch(apiUrl('api/restore-rules'), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({})});
+  const data = await res.json();
+  if (data.error) { showToast('Restore error: '+data.error, 'error'); return; }
+  await loadRules(false);
+  showToast(`Restored ${data.total} rules (${data.profileName})`);
 }
 
 // ── XML File Upload ────────────────────────────────────────────────────────
@@ -712,11 +723,22 @@ async function runAnalysis() {
 
   const res = await fetch(apiUrl('api/analyze'), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({xml, filepath, ruleKeys})});
   const data = await res.json();
-  lastResults = data.results;
 
   btn.disabled = false;
   btn.innerHTML = '<span>Analyze Selected Rules</span>';
 
+  if (data.error) {
+    showToast(data.error, 'error');
+    if (data.validation && data.validation.warnings) data.validation.warnings.forEach(w => showToast(w, 'warn'));
+    document.getElementById('summaryBadges').innerHTML = `<span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-red-600/20 text-red-400">XML Validation Failed</span>`;
+    document.getElementById('resultsBody').innerHTML = `<tr><td colspan="5" class="px-5 py-4 text-red-400 text-sm font-medium">${data.error}</td></tr>`;
+    document.getElementById('resultsTableWrap').classList.remove('hidden');
+    return;
+  }
+  lastResults = data.results;
+  if (data.validation && data.validation.warnings && data.validation.warnings.length > 0) {
+    data.validation.warnings.forEach(w => showToast(w, 'warn'));
+  }
   renderResults(data, xml);
   // Tab title badge
   const s = data.summary;

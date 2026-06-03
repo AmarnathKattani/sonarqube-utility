@@ -1,0 +1,875 @@
+{
+  "profileName": "Mulesoft QP",
+  "rules": [
+    {
+      "ruleKey": "xml:APIKIT_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - APIKIT Check",
+      "severity": "MAJOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//apikit:config) < 1",
+      "filePattern": "**/interface.xml",
+      "message": "Application doesn't have used APIKit to auto-generate the implementation interface",
+      "quickFix": "Add an APIKit router (apikit:config) to the interface flow.",
+      "description": "Application should have used APIKit to auto-generate the implementation interface",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:API_Discovery_hard_coded",
+      "repositoryKey": "xml",
+      "name": "MuleSoft -  API Discovery hard coded",
+      "severity": "MAJOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//api-gateway:autodiscovery[not(starts-with(@apiId, '${') and substring(@apiId, string-length(@apiId) - 1) = '}')]",
+      "filePattern": "**/global.xml",
+      "message": "Please ensure that the API discovery value is referenced and not hard coded",
+      "quickFix": "Replace hardcoded apiId value with ${apiId} property reference.",
+      "description": "API discovery value should not be hard coded",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:Auto_Discovery_check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Auto Discovery check",
+      "severity": "MAJOR",
+      "type": "VULNERABILITY",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//api-gateway:autodiscovery) < 1",
+      "filePattern": "**/global.xml",
+      "message": "Please ensure that API AutoDiscovery is used",
+      "quickFix": "Add an api-gateway:autodiscovery element with a property-referenced apiId.",
+      "description": "The application should use API Autodiscovery",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "SECURITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:Azure_Key_Vault_Config_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Azure Key Vault Config Check",
+      "severity": "CRITICAL",
+      "type": "VULNERABILITY",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//*[local-name()='config' and contains(namespace-uri(), 'azure-key-vault')]) < 1",
+      "filePattern": "**/global.xml",
+      "message": "Azure Key Vault properties provider config is missing. Sensitive data must be managed via Azure Key Vault and not plain text properties.",
+      "quickFix": "Add azure-key-vault-properties-provider:config to global.xml.",
+      "description": "Application should use Azure Key Vault for secure properties management",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "SECURITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:Configuration_properties",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Configuration properties",
+      "severity": "MAJOR",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//configuration-properties) < 1",
+      "filePattern": "**/global.xml",
+      "message": "Please ensure that there are configuration property files in the Mule application",
+      "quickFix": "Use secure property placeholders ${prop} instead of hardcoded values.",
+      "description": "Application should contain configuration property files",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:Flow_naming_convention_implementation",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Flow Naming Convention (Implementation)",
+      "severity": "MINOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='flow'][not(substring(@name, string-length(@name) - string-length('-flow') + 1) = '-flow' or substring(@name, string-length(@name) - string-length('-main') + 1) = '-main' or substring(@name, string-length(@name) - string-length('-console') + 1) = '-console' or substring(@name, string-length(@name) - string-length('-config') + 1) = '-config')]",
+      "filePattern": "**/implementation/*.xml",
+      "message": "One or more flow names does not adhere to flow naming conventions (end in -flow, -main, -console or -config)",
+      "quickFix": "Rename flow to follow the naming convention: <project>-<purpose>.",
+      "description": "Flows should match naming conventions (snake-case ending in either -flow, main, console or config)",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "LOW"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:Flow_naming_convention_interface",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Flow Naming Convention (Interface)",
+      "severity": "MINOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='flow'][not(substring(@name, string-length(@name) - string-length('-flow') + 1) = '-flow' or substring(@name, string-length(@name) - string-length('-main') + 1) = '-main' or substring(@name, string-length(@name) - string-length('-console') + 1) = '-console' or substring(@name, string-length(@name) - string-length('-config') + 1) = '-config')]",
+      "filePattern": "**/interface.xml",
+      "message": "One or more flow names does not adhere to flow naming conventions (end in -flow, -main, -console or -config)",
+      "quickFix": "Rename flow to follow the naming convention: <project>-<purpose>.",
+      "description": "Flows should match naming conventions (snake-case ending in either -flow, main, console or config)",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "LOW"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:HTTPS_check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft -  HTTPS Listner check",
+      "severity": "MAJOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//http:listener-config/http:listener-connection[@protocol != \"HTTPS\"]",
+      "filePattern": "**/global.xml",
+      "message": "HTTP listener protocol should be HTTPS",
+      "quickFix": "Change HTTP Listener protocol from HTTP to HTTPS.",
+      "description": "HTTP Listeners should always use HTTPS",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:Heineken_Parent_pom_xml_check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Heineken Parent pom.xml check",
+      "severity": "CRITICAL",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//parent/artifactId != \"heineken-parent-pom\"",
+      "filePattern": "**/pom.xml",
+      "message": "Heineken parent-pom is not referenced in the pom file.",
+      "quickFix": "",
+      "description": "All applications should refer the Heineken parent pom xml",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:Less_than_10_Flows_check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Less than 10 Flows check",
+      "severity": "MAJOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//mule/flow) >= 10",
+      "filePattern": "**/interface.xml",
+      "message": "Mule applications should not contain over 10 flows",
+      "quickFix": "",
+      "description": "Mule application files should not have more than 10 flows",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:Less_than_5_Flows_check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Less than 5 Flows check",
+      "severity": "MINOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//mule/flow) >= 5",
+      "filePattern": "**/interface.xml",
+      "message": "Mule applications should not contain over 5 flows",
+      "quickFix": "",
+      "description": "Mule application files should not have more than 10 flows",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "LOW"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_ACK_NACK_Handling_Solace",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - ACK/NACK Handling for Solace",
+      "severity": "MAJOR",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='flow'][.//*[local-name()='listener' and contains(namespace-uri(), 'solace')]][not(.//*[local-name()='ack' and contains(namespace-uri(), 'solace')])]",
+      "filePattern": "**/implementation/*.xml",
+      "message": "Flow with Solace listener is missing explicit solace:ack operation. Add <solace:ack> to acknowledge messages after processing.",
+      "quickFix": "",
+      "description": "Flows that receive messages from Solace via a listener must explicitly acknowledge (ACK) messages after successful processing. Without explicit ACK handling, messages may be redelivered or lost, leading to data inconsistency.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Artifact_Naming_Convention",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Artifact Naming Convention",
+      "severity": "MINOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='project']/*[local-name()='artifactId' and not(starts-with(normalize-space(text()), 's-') or starts-with(normalize-space(text()), 'e-') or starts-with(normalize-space(text()), 'p-'))]",
+      "filePattern": "**/pom.xml",
+      "message": "Artifact ID does not follow Heineken naming convention. Must start with 's-' (system), 'e-' (experience), or 'p-' (process).",
+      "quickFix": "",
+      "description": "Heineken artifact IDs must follow the naming convention: s-{system}-{subprocess}-api-{opco} (system), e-{context}-api-{opco} (experience), or p-{process}-api-{opco} (process). Non-compliant names break CI/CD automation and API governance.",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "LOW"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Business_Group_ID_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Business Group ID Check",
+      "severity": "CRITICAL",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='project'][not(./*[local-name()='groupId' and contains(normalize-space(text()), 'd3a0fab1-70f0-4355-b24c-63ef7e65977b')]) and not(./*[local-name()='parent']/*[local-name()='groupId' and contains(normalize-space(text()), 'd3a0fab1-70f0-4355-b24c-63ef7e65977b')])]",
+      "filePattern": "**/pom.xml",
+      "message": "pom.xml groupId does not contain the Heineken Business Group ID. Ensure it references the correct Anypoint BG UUID.",
+      "quickFix": "",
+      "description": "The pom.xml groupId must reference the correct Heineken Business Group ID (d3a0fab1-70f0-4355-b24c-63ef7e65977b for Heineken International BV root). An incorrect groupId causes deployment to the wrong Anypoint organization.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Centralized_JKS_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Centralized JKS Check",
+      "severity": "CRITICAL",
+      "type": "VULNERABILITY",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[(local-name()='key-store' or local-name()='trust-store') and contains(namespace-uri(), 'tls')][@path and not(contains(@path, '${'))]",
+      "filePattern": "**/global.xml",
+      "message": "TLS key-store/trust-store has a hardcoded path. Use a property placeholder like ${keystore.path} for centralized keystore management.",
+      "quickFix": "",
+      "description": "TLS keystore and truststore configurations must not use hardcoded local file paths. Paths should be parameterized using property placeholders to allow centralized management. Hardcoded paths violate Heineken's centralized security management policy.",
+      "cleanCodeAttribute": "TRUSTWORTHY",
+      "impacts": [
+        {
+          "softwareQuality": "SECURITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Circuit_Breaker_Configuration_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Circuit Breaker Configuration Check",
+      "severity": "MAJOR",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='config' and contains(namespace-uri(), 'solace')][not(.//*[local-name()='reconnection' or local-name()='reconnect' or local-name()='reconnect-forever' or local-name()='circuit-breaker'])]",
+      "filePattern": "**/global.xml",
+      "message": "Solace connector configuration is missing circuit-breaker or reconnection strategy. Add a <solace:circuit-breaker> element.",
+      "quickFix": "",
+      "description": "Solace connector configurations without circuit breaker or reconnection strategies will not gracefully handle downstream failures. When the broker becomes unavailable, the application will fail hard instead of degrading gracefully.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Component_Doc_Name_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Component doc:name Check",
+      "severity": "MINOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='flow' or local-name()='sub-flow']//*[@*[local-name()='name' and namespace-uri()='http://www.mulesoft.org/schema/mule/documentation' and normalize-space(.) = '']]",
+      "filePattern": "**/*.xml",
+      "message": "Component has an empty doc:name attribute. Provide a meaningful description for readability.",
+      "quickFix": "",
+      "description": "All MuleSoft components (processors, connectors, flow-refs) should have a meaningful doc:name attribute. Empty doc:name attributes make flows difficult to understand in Anypoint Studio's visual canvas and during code review.",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "LOW"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Correlation_ID_Propagation_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Correlation ID Propagation Check",
+      "severity": "MAJOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='flow'][.//*[local-name()='listener' and contains(namespace-uri(), 'solace')]][not(.//*[local-name()='with-correlation-id' and contains(namespace-uri(), 'tracing')])]",
+      "filePattern": "**/*.xml",
+      "message": "Flow with Solace listener is missing tracing:with-correlation-id. Add it for correlation ID propagation.",
+      "quickFix": "",
+      "description": "Flows processing asynchronous messages must propagate correlation IDs using tracing:with-correlation-id. Without this, downstream processing loses correlation context, making it impossible to trace complete transactions.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_DataWeave_Externalization_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - DataWeave Externalization Check",
+      "severity": "MINOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='transform' and contains(namespace-uri(), 'ee')]//*[(local-name()='set-payload' or local-name()='set-variable' or local-name()='set-attributes') and contains(namespace-uri(), 'ee')][not(@resource) and string-length(normalize-space(.)) > 0]",
+      "filePattern": "**/*.xml",
+      "message": "DataWeave transformation is inline. Externalize to a .dwl file using resource attribute (e.g., resource=\"dw/transform.dwl\").",
+      "quickFix": "",
+      "description": "DataWeave transformations should be externalized into .dwl files using the resource attribute rather than written inline as CDATA. Inline DataWeave reduces readability, makes transformations harder to unit test, and clutters flow XML.",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "LOW"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Debug_Payload_Logging_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Debug Payload Logging Check",
+      "severity": "MAJOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='logger'][@level='DEBUG' and (not(@category) or (not(contains(@category, 'com.heineken.mulesoft')) and not(contains(@category, '${'))))]",
+      "filePattern": "**/implementation/*.xml",
+      "message": "DEBUG logger is missing or has incorrect category. Use category=\"com.heineken.mulesoft.<domain>\" per Heineken standards.",
+      "quickFix": "",
+      "description": "Heineken requires DEBUG-level loggers to use the com.heineken.mulesoft category prefix for consistent log filtering and routing. Loggers with DEBUG level using a different or missing category will not be captured by the centralized logging infrastructure.",
+      "cleanCodeAttribute": "CLEAR",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Global_Error_Handler_Configuration",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Global Error Handler Configuration",
+      "severity": "CRITICAL",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//*[local-name()='configuration' and @defaultErrorHandler-ref='global-error-handler']) = 0 or count(//*[local-name()='import' and contains(@file, 'error-handling')]) = 0",
+      "filePattern": "**/global.xml",
+      "message": "global.xml is missing global error handler config. Add <configuration defaultErrorHandler-ref=\"global-error-handler\" /> and import error-handling.xml.",
+      "quickFix": "",
+      "description": "global.xml must define a configuration element with defaultErrorHandler-ref='global-error-handler' and import error-handling.xml. Without this, unhandled errors use Mule's default behavior, returning inconsistent and potentially information-leaking error responses.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Global_Error_Handler_Ref_In_Flows",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Global Error Handler Reference in Flows",
+      "severity": "MAJOR",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='flow'][not(contains(@name, ':'))][not(.//*[local-name()='error-handler' and @ref='global-error-handler']) and not(.//*[local-name()='error-handler']/*[local-name()='on-error-propagate' or local-name()='on-error-continue'])]",
+      "filePattern": "**/*.xml",
+      "message": "Flow is missing error-handler reference. Add <error-handler ref=\"global-error-handler\" /> to the flow.",
+      "quickFix": "",
+      "description": "Every flow must explicitly reference the global error handler via <error-handler ref='global-error-handler' />. Flows without this reference will fall through to Mule's default error handling, resulting in inconsistent error responses and missing error trace attributes in New Relic.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Last_Mile_Security_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Last Mile Security Check",
+      "severity": "CRITICAL",
+      "type": "VULNERABILITY",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//*[local-name()='lastMileSecurity' and normalize-space(text())='true']) = 0",
+      "filePattern": "**/pom.xml",
+      "message": "Deployment config is missing lastMileSecurity. Add <lastMileSecurity>true</lastMileSecurity> to deployment settings.",
+      "quickFix": "",
+      "description": "CloudHub deployment settings must enable last-mile security (lastMileSecurity=true) and forward SSL session. Without this, authenticated requests could be spoofed by bypassing the API proxy layer, violating Heineken's API protection standards.",
+      "cleanCodeAttribute": "TRUSTWORTHY",
+      "impacts": [
+        {
+          "softwareQuality": "SECURITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Log4j2_Configuration_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Log4j2 Configuration Check",
+      "severity": "MAJOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//RollingFile) = 0 or count(//Console) = 0",
+      "filePattern": "**/log4j2.xml",
+      "message": "log4j2.xml is missing required appenders. Ensure both RollingFile and Console appenders are configured.",
+      "quickFix": "",
+      "description": "log4j2.xml must include both RollingFile and Console appenders. RollingFile ensures logs are persisted for post-mortem analysis; Console enables log streaming in CloudHub. Missing either appender breaks Heineken's logging pipeline.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_MUnit_Coverage_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - MUnit Coverage Check",
+      "severity": "MAJOR",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//*[local-name()='plugin'][./*[local-name()='artifactId' and contains(text(), 'munit-maven-plugin')]]//*[local-name()='runCoverage' and normalize-space(text())='true']) = 0",
+      "filePattern": "**/pom.xml",
+      "message": "MUnit coverage is not enabled. Add <runCoverage>true</runCoverage> in the munit-maven-plugin configuration.",
+      "quickFix": "",
+      "description": "The MUnit Maven plugin configuration in pom.xml must have runCoverage set to true to ensure code coverage is measured during builds. Without coverage enabled, developers cannot verify the 80% minimum coverage threshold required by Heineken.",
+      "cleanCodeAttribute": "TESTED",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Required_Dependency_Error_Handling",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Required Dependency Check (Error Handling)",
+      "severity": "CRITICAL",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//*[local-name()='dependency'][./*[local-name()='artifactId' and contains(text(), 'heineken-error-handling')]]) = 0",
+      "filePattern": "**/pom.xml",
+      "message": "pom.xml is missing the 'heineken-error-handling' dependency. Add it with version 1.2.0+ and classifier mule-plugin.",
+      "quickFix": "Add an error handler with on-error-propagate or on-error-continue.",
+      "description": "All Heineken MuleSoft applications must include the heineken-error-handling dependency for standardized error handling. Without it, applications will not have consistent error responses across the integration landscape.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Required_Dependency_Tracing_Module",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Required Dependency Check (Tracing Module)",
+      "severity": "CRITICAL",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//*[local-name()='dependency'][./*[local-name()='artifactId' and contains(text(), 'mule-tracing-module')]]) = 0",
+      "filePattern": "**/pom.xml",
+      "message": "pom.xml is missing the 'mule-tracing-module' dependency. Add it with version 1.2.0+ for distributed tracing.",
+      "quickFix": "",
+      "description": "All Heineken MuleSoft applications must include the mule-tracing-module dependency for distributed tracing and correlation ID propagation, critical for production observability and debugging.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Solace_Reconnection_Strategy_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Solace Reconnection Strategy Check",
+      "severity": "MAJOR",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='jcsmp-property' and contains(namespace-uri(), 'solace')][@key and (contains(@key, 'connectRetries') or contains(@key, 'ReconnectRetries'))][not(contains(@value, '${'))]",
+      "filePattern": "**/global.xml",
+      "message": "Solace reconnection retry value is hardcoded. Use a property placeholder like ${solace.clientChannel.connectRetries}.",
+      "quickFix": "",
+      "description": "Solace JCSMP properties for connectRetries and ReconnectRetries must be parameterized using property placeholders and not hardcoded. Hardcoded retry values cannot be tuned per environment, leading to message loss or resource exhaustion.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Tracing_Common_Import_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Tracing Common Component Import",
+      "severity": "CRITICAL",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "count(//*[local-name()='import' and contains(@file, 'heineken-tracing-common.xml')]) = 0",
+      "filePattern": "**/global.xml",
+      "message": "global.xml is missing import of 'heineken-tracing-common.xml'. Add <import file=\"heineken-tracing-common.xml\" />.",
+      "quickFix": "",
+      "description": "global.xml must import heineken-tracing-common.xml to enable shared tracing sub-flows. Without this import, tracing-start and tracing-end sub-flows will not be available, causing runtime failures and missing trace data in New Relic.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Tracing_End_Subflow_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Tracing End Sub-flow Check",
+      "severity": "CRITICAL",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='flow'][not(.//*[local-name()='flow-ref' and @name='tracing-end-sub-flow'])]",
+      "filePattern": "**/implementation/*.xml",
+      "message": "Flow is missing flow-ref to 'tracing-end-sub-flow'. Add it at the end of the flow for distributed tracing.",
+      "quickFix": "",
+      "description": "Every implementation flow must invoke tracing-end-sub-flow via a flow-ref to finalize distributed tracing data. Without this, trace spans remain open and timing data will be inaccurate or missing.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:MuleSoft_Tracing_Start_Subflow_Check",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Tracing Start Sub-flow Check",
+      "severity": "CRITICAL",
+      "type": "BUG",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='flow'][not(.//*[local-name()='flow-ref' and @name='tracing-start-sub-flow'])]",
+      "filePattern": "**/implementation/*.xml",
+      "message": "Flow is missing flow-ref to 'tracing-start-sub-flow'. Add it at the beginning of the flow for distributed tracing.",
+      "quickFix": "",
+      "description": "Every implementation flow must invoke tracing-start-sub-flow via a flow-ref to initialize distributed tracing context. Without this call, the flow execution will not be captured in Heineken's observability platform.",
+      "cleanCodeAttribute": "COMPLETE",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:No_logging_of_encryption_Keys_implementation",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - No logging of encryption Keys (Implementation)",
+      "severity": "MAJOR",
+      "type": "VULNERABILITY",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='flow']//*[local-name()='logger'][contains(@message,'${mule.key}')] | //*[local-name()='sub-flow']//*[local-name()='logger'][contains(@message,'${mule.key}')]",
+      "filePattern": "**/implementation/*.xml",
+      "message": "Encryption keys should not be logged, it is a vulnerability risk",
+      "quickFix": "",
+      "description": "Encryption keys used for any configuration should not be logged (mule.key)",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "SECURITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:No_logging_of_encryption_Keys_interface",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - No logging of encryption Keys (Interface)",
+      "severity": "MAJOR",
+      "type": "VULNERABILITY",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//*[local-name()='flow']//*[local-name()='logger'][contains(@message,'${mule.key}')] | //*[local-name()='sub-flow']//*[local-name()='logger'][contains(@message,'${mule.key}')]",
+      "filePattern": "**/interface.xml",
+      "message": "Encryption keys should not be logged, it is a vulnerability risk",
+      "quickFix": "",
+      "description": "Encryption keys used for any configuration should not be logged (mule.key)",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "SECURITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:S1134",
+      "repositoryKey": "xml",
+      "name": "S1134",
+      "severity": "MAJOR",
+      "type": "CODE_SMELL",
+      "engine": "builtin",
+      "templateKey": "",
+      "expression": "",
+      "filePattern": "",
+      "message": "",
+      "quickFix": "",
+      "description": "",
+      "cleanCodeAttribute": "",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:S1135",
+      "repositoryKey": "xml",
+      "name": "S1135",
+      "severity": "INFO",
+      "type": "CODE_SMELL",
+      "engine": "builtin",
+      "templateKey": "",
+      "expression": "",
+      "filePattern": "",
+      "message": "",
+      "quickFix": "",
+      "description": "",
+      "cleanCodeAttribute": "",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "INFO"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:S1778",
+      "repositoryKey": "xml",
+      "name": "S1778",
+      "severity": "CRITICAL",
+      "type": "BUG",
+      "engine": "builtin",
+      "templateKey": "",
+      "expression": "",
+      "filePattern": "",
+      "message": "",
+      "quickFix": "",
+      "description": "",
+      "cleanCodeAttribute": "",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:S2068",
+      "repositoryKey": "xml",
+      "name": "S2068",
+      "severity": "BLOCKER",
+      "type": "SECURITY_HOTSPOT",
+      "engine": "builtin",
+      "templateKey": "",
+      "expression": "",
+      "filePattern": "",
+      "message": "",
+      "quickFix": "",
+      "description": "",
+      "cleanCodeAttribute": "",
+      "impacts": [],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:S3421",
+      "repositoryKey": "xml",
+      "name": "S3421",
+      "severity": "MINOR",
+      "type": "CODE_SMELL",
+      "engine": "builtin",
+      "templateKey": "",
+      "expression": "",
+      "filePattern": "",
+      "message": "",
+      "quickFix": "",
+      "description": "",
+      "cleanCodeAttribute": "",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "LOW"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:S5332",
+      "repositoryKey": "xml",
+      "name": "S5332",
+      "severity": "CRITICAL",
+      "type": "SECURITY_HOTSPOT",
+      "engine": "builtin",
+      "templateKey": "",
+      "expression": "",
+      "filePattern": "",
+      "message": "",
+      "quickFix": "",
+      "description": "",
+      "cleanCodeAttribute": "",
+      "impacts": [],
+      "enabled": true
+    },
+    {
+      "ruleKey": "xml:Sub_flow_naming_convention",
+      "repositoryKey": "xml",
+      "name": "MuleSoft - Sub-flow naming convention",
+      "severity": "MINOR",
+      "type": "CODE_SMELL",
+      "engine": "xpath",
+      "templateKey": "XPathCheck",
+      "expression": "//mule/sub-flow[not(substring(@name, string-length(@name) - string-length('-sub-flow') + 1) = '-sub-flow')]",
+      "filePattern": "**/implementation/*.xml",
+      "message": "One or more sub-flow names does not adhere to flow naming conventions (end in -sub-flow)",
+      "quickFix": "Rename flow to follow the naming convention: <project>-<purpose>.",
+      "description": "Sub flows should match naming conventions (snake-case ending in sub-flow)",
+      "cleanCodeAttribute": "CONVENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "LOW"
+        }
+      ],
+      "enabled": true
+    }
+  ]
+}

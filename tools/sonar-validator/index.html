@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SonarQube XML Rule Validator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/theme/material-darker.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/xml/xml.min.js"></script>
+<script>
+if(localStorage.getItem('theme')==='light') document.documentElement.classList.add('light');
+</script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  .code-line, .cm-s-material-darker { font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+
+  .severity-BLOCKER { background: #7f1d1d; color: #fca5a5; }
+  .severity-CRITICAL { background: #991b1b; color: #fecaca; }
+  .severity-MAJOR { background: #92400e; color: #fde68a; }
+  .severity-MINOR { background: #1e3a5f; color: #93c5fd; }
+  .severity-INFO { background: #374151; color: #d1d5db; }
+  .type-BUG { border-left: 3px solid #ef4444; }
+  .type-VULNERABILITY { border-left: 3px solid #f59e0b; }
+  .type-CODE_SMELL { border-left: 3px solid #3b82f6; }
+  .type-SECURITY_HOTSPOT { border-left: 3px solid #a855f7; }
+  .issue-msg { border-left: 3px solid #ef4444; background: rgba(239,68,68,0.08); }
+  .issue-line { background: rgba(239,68,68,0.10); }
+  .quickfix-msg { border-left: 3px solid #06b6d4; background: rgba(6,182,212,0.06); }
+  .code-gutter { min-width: 44px; }
+
+  .modal-overlay { backdrop-filter: blur(4px); }
+  .modal-box { animation: modalIn 0.2s ease-out; }
+  @keyframes modalIn { from { opacity:0; transform:scale(0.96); } to { opacity:1; transform:scale(1); } }
+
+  .toast { animation: toastIn 0.3s ease-out, toastOut 0.3s ease-in 2.2s forwards; }
+  @keyframes toastIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes toastOut { to { opacity:0; transform:translateY(12px); } }
+
+  .card-body { transition: max-height 0.3s ease, opacity 0.2s ease; overflow:hidden; }
+  .card-body.collapsed { max-height:0 !important; opacity:0; }
+  .chevron { transition: transform 0.2s ease; }
+  .chevron.rotated { transform: rotate(180deg); }
+
+  .spinner { border:2px solid rgba(255,255,255,0.2); border-top-color:#fff; border-radius:50%; width:16px; height:16px; animation:spin 0.6s linear infinite; display:inline-block; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  .filter-btn { cursor: pointer; user-select: none; }
+  .filter-btn:hover { opacity: 0.9; }
+  .issue-card-wrapper { transition: box-shadow 0.3s ease, ring 0.3s ease; }
+  .issue-card-wrapper.ring-2 { box-shadow: 0 0 0 2px rgba(99,102,241,0.5), 0 4px 20px rgba(99,102,241,0.15); }
+
+  .CodeMirror { height: 100% !important; font-size: 13px; border-radius: 6px; border: 1px solid #374151; }
+  .CodeMirror-gutters { border-right: 1px solid #2d3748; }
+
+  /* Light theme overrides */
+  .light { background: #f8fafc !important; color: #1e293b !important; }
+  .light header { background: #fff !important; border-color: #e2e8f0 !important; }
+  .light .bg-gray-950 { background: #f8fafc !important; }
+  .light .bg-gray-900 { background: #fff !important; }
+  .light .bg-gray-900\/50 { background: rgba(255,255,255,0.8) !important; }
+  .light .bg-gray-900\/30 { background: rgba(248,250,252,0.5) !important; }
+  .light .bg-gray-800 { background: #e2e8f0 !important; }
+  .light .bg-gray-700 { background: #cbd5e1 !important; }
+  .light .text-white { color: #0f172a !important; }
+  .light .text-gray-200 { color: #1e293b !important; }
+  .light .text-gray-300 { color: #334155 !important; }
+  .light .text-gray-400 { color: #475569 !important; }
+  .light .text-gray-500 { color: #64748b !important; }
+  .light .text-gray-600 { color: #64748b !important; }
+  .light .text-gray-700 { color: #cbd5e1 !important; }
+  .light .border-gray-700 { border-color: #e2e8f0 !important; }
+  .light .border-gray-800 { border-color: #e2e8f0 !important; }
+  .light .border-gray-800\/50 { border-color: rgba(226,232,240,0.5) !important; }
+  .light input, .light select, .light textarea { background: #f8fafc !important; border-color: #cbd5e1 !important; color: #1e293b !important; }
+  .light input:focus, .light select:focus, .light textarea:focus { border-color: #6366f1 !important; }
+  .light .hover\:bg-gray-800:hover { background: #f1f5f9 !important; }
+  .light .bg-red-950\/20 { background: rgba(254,226,226,0.5) !important; }
+  .light .bg-red-900\/50 { background: rgba(254,202,202,0.5) !important; }
+  .light .bg-emerald-900\/50 { background: rgba(209,250,229,0.5) !important; }
+  .light .bg-amber-900\/50 { background: rgba(254,243,199,0.5) !important; }
+  .light .bg-indigo-950\/10 { background: rgba(224,231,255,0.3) !important; }
+  .light .text-red-400 { color: #dc2626 !important; }
+  .light .text-red-300 { color: #b91c1c !important; }
+  .light .text-emerald-400 { color: #059669 !important; }
+  .light .text-amber-400 { color: #d97706 !important; }
+  .light .text-amber-300 { color: #b45309 !important; }
+  .light .text-cyan-300 { color: #0e7490 !important; }
+  .light .text-cyan-400 { color: #0891b2 !important; }
+  .light .text-indigo-400 { color: #4f46e5 !important; }
+  .light .text-indigo-300 { color: #6366f1 !important; }
+  .light .issue-msg { background: rgba(239,68,68,0.08); border-left-color: #ef4444; }
+  .light .issue-line { background: rgba(239,68,68,0.08); }
+  .light .quickfix-msg { background: rgba(6,182,212,0.08); border-left-color: #06b6d4; }
+  .light .code-line { color: #334155 !important; }
+  .light .code-gutter { color: #94a3b8 !important; }
+  .light ::-webkit-scrollbar-thumb { background: #cbd5e1; }
+  .light .CodeMirror { background: #f8fafc !important; color: #1e293b !important; border-color: #cbd5e1 !important; }
+  .light .severity-BLOCKER { background: #fecaca; color: #991b1b; }
+  .light .severity-CRITICAL { background: #fecaca; color: #991b1b; }
+  .light .severity-MAJOR { background: #fef3c7; color: #92400e; }
+  .light .severity-MINOR { background: #dbeafe; color: #1e40af; }
+  .light .severity-INFO { background: #e2e8f0; color: #475569; }
+  .light .ring-indigo-500\/60 { --tw-ring-color: rgba(99,102,241,0.4) !important; }
+  .light .bg-emerald-900\/30 { background: rgba(209,250,229,0.5) !important; }
+  .light .text-emerald-600 { color: #059669 !important; }
+  .light .border-emerald-800\/50 { border-color: rgba(167,243,208,0.5) !important; }
+</style>
+</head>
+<body class="bg-gray-950 text-gray-200 min-h-screen">
+
+<!-- Toast container -->
+<div id="toastContainer" class="fixed bottom-5 right-5 z-[70] space-y-2"></div>
+
+<!-- Header -->
+<header class="bg-gray-900 border-b border-gray-800 px-6 py-3.5 flex items-center justify-between">
+  <div class="flex items-center gap-3">
+    <svg width="28" height="28" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M32 8C18.745 8 8 18.745 8 32s10.745 24 24 24 24-10.745 24-24S45.255 8 32 8z" fill="#4E9BCD" opacity="0.15"/>
+      <path d="M44.5 22c2.5 3 4 6.8 4 11 0 9.9-8.1 18-18 18s-18-8.1-18-18 8.1-18 18-18c4.2 0 8 1.5 11 4" stroke="#4E9BCD" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <path d="M50 16c2 2.5 3.5 5.5 4 8.8" stroke="#4E9BCD" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      <path d="M54 12c1.5 2 2.8 4.5 3.5 7" stroke="#4E9BCD" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.6"/>
+    </svg>
+    <div>
+      <h1 class="text-base font-bold text-white tracking-tight">SonarQube XML Rule Validator</h1>
+    </div>
+    <span id="ruleCount" class="text-[10px] bg-gray-800 text-gray-400 px-2 py-0.5 rounded-full font-medium">0 rules</span>
+  </div>
+  <div class="flex items-center gap-3">
+    <!-- Profile Status -->
+    <div id="profileStatus" class="hidden flex items-center gap-2 bg-emerald-900/30 border border-emerald-800/50 text-emerald-400 text-xs px-3 py-1.5 rounded-lg">
+      <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd"/></svg>
+      <span id="profileName" class="truncate max-w-[200px]"></span>
+      <button onclick="clearProfile()" class="ml-1 text-emerald-600 hover:text-red-400 transition-colors" title="Clear profile">&times;</button>
+    </div>
+    <!-- Theme Toggle -->
+    <button onclick="toggleTheme()" class="p-1.5 rounded-lg hover:bg-gray-800 transition-colors" title="Toggle theme">
+      <svg id="themeIconDark" class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+      <svg id="themeIconLight" class="w-4 h-4 text-gray-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+    </button>
+    <!-- Import -->
+    <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white text-sm px-4 py-1.5 rounded-lg transition-colors font-medium">
+      Import Quality Profile
+      <input type="file" id="profileInput" accept=".xml" class="hidden">
+    </label>
+  </div>
+</header>
+
+<div class="flex flex-col lg:flex-row h-[calc(100vh-56px)]">
+  <!-- Left Panel -->
+  <div class="lg:w-[420px] flex-shrink-0 border-r border-gray-800 flex flex-col overflow-hidden">
+    <div class="p-4 border-b border-gray-800 flex-shrink-0 space-y-3">
+      <!-- Target XML -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Target XML</label>
+          <span id="xmlStatus" class="text-[10px] text-gray-600"></span>
+        </div>
+        <button onclick="openXmlEditor()" class="w-full bg-gray-900 border border-gray-700 hover:border-indigo-500 rounded-lg p-3 text-left transition-all group">
+          <div id="xmlPreview" class="text-xs text-gray-500 font-mono truncate">Click to add XML content...</div>
+          <div class="text-[10px] text-indigo-400 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">Click to open editor</div>
+        </button>
+      </div>
+      <!-- File Path -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">File Path</label>
+        <select id="filePatternSelect" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 mb-1.5 transition-all" onchange="onPatternSelected()">
+          <option value="">-- Select from rule patterns --</option>
+        </select>
+        <input id="filepathInput" type="text" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-all" placeholder="Or type: src/main/mule/global.xml" oninput="onFilepathChanged()">
+      </div>
+      <!-- Analyze -->
+      <button id="analyzeBtn" onclick="runAnalysis()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2">
+        <span>Analyze Selected Rules</span>
+      </button>
+    </div>
+
+    <!-- Rule Catalog -->
+    <div class="flex-1 overflow-hidden flex flex-col">
+      <div class="px-4 py-2.5 border-b border-gray-800 flex-shrink-0 space-y-2">
+        <div class="flex items-center gap-2">
+          <input id="ruleSearch" type="text" class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-all" placeholder="Search rules..." oninput="renderRuleCatalog()">
+          <button onclick="openCreateRule()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold w-7 h-7 rounded-lg flex items-center justify-center transition-colors flex-shrink-0" title="Create new rule">+</button>
+        </div>
+        <div class="flex items-center justify-between">
+          <span id="matchingCount" class="text-[10px] text-gray-500"></span>
+          <div class="flex items-center gap-2">
+            <button onclick="selectAll()" class="text-[10px] text-indigo-400 hover:text-indigo-300 transition-colors">Select All</button>
+            <span class="text-gray-700">|</span>
+            <button onclick="deselectAll()" class="text-[10px] text-gray-500 hover:text-gray-300 transition-colors">Deselect All</button>
+          </div>
+        </div>
+      </div>
+      <div id="ruleCatalog" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+    </div>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="flex-1 flex flex-col overflow-hidden">
+    <!-- Results Summary -->
+    <div id="resultsPanel" class="border-b border-gray-800 flex-shrink-0">
+      <div class="px-5 py-3 flex items-center justify-between bg-gray-900/50">
+        <div class="flex items-center gap-3">
+          <span class="text-sm font-semibold text-white">Results</span>
+          <div id="summaryBadges" class="flex gap-1.5 text-xs"></div>
+        </div>
+        <button onclick="exportMarkdown()" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1 rounded-lg transition-colors">Export Markdown</button>
+      </div>
+      <div id="resultsTableWrap" class="max-h-[240px] overflow-y-auto hidden">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-900 sticky top-0 shadow-sm z-10">
+            <tr class="text-left text-gray-500 text-xs">
+              <th class="px-5 py-2">Rule</th>
+              <th class="px-2 py-2">Severity</th>
+              <th class="px-2 py-2">Type</th>
+              <th class="px-2 py-2">Issues</th>
+              <th class="px-2 py-2">Status</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Issue View -->
+    <div class="flex-1 overflow-y-auto" id="issueView">
+      <div id="issueControls" class="hidden px-4 pt-3 pb-1 flex items-center justify-end gap-3 flex-shrink-0">
+        <button onclick="expandAll()" class="text-[10px] text-indigo-400 hover:text-indigo-300 transition-colors">Expand All</button>
+        <span class="text-gray-700">|</span>
+        <button onclick="collapseAll()" class="text-[10px] text-gray-500 hover:text-gray-300 transition-colors">Collapse All</button>
+      </div>
+      <div id="issueCards" class="p-4 space-y-3">
+        <div class="text-center py-16">
+          <svg class="mx-auto mb-3 w-12 h-12 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+          <div class="text-gray-500 text-sm font-medium">No analysis results yet</div>
+          <div class="text-gray-600 text-xs mt-1">Import a quality profile, paste XML, and run analysis</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- XML Editor Modal -->
+<div id="xmlModal" class="hidden fixed inset-0 bg-black/70 modal-overlay z-50 flex items-center justify-center p-6">
+  <div class="modal-box bg-gray-900 border border-gray-700 rounded-xl w-full max-w-5xl h-[85vh] flex flex-col shadow-2xl">
+    <div class="px-5 py-3 border-b border-gray-700 flex items-center justify-between flex-shrink-0">
+      <h3 class="font-semibold text-white">Target XML Editor</h3>
+      <div class="flex items-center gap-2">
+        <button onclick="beautifyXml()" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"/></svg>
+          Beautify
+        </button>
+        <label class="cursor-pointer text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Upload
+          <input type="file" id="xmlFileInput" accept=".xml" class="hidden">
+        </label>
+        <button onclick="closeXmlEditor()" class="text-gray-500 hover:text-gray-300 text-xl leading-none ml-1 transition-colors">&times;</button>
+      </div>
+    </div>
+    <div class="flex-1 p-4 overflow-hidden flex flex-col">
+      <div id="cmEditorWrap" class="flex-1 overflow-hidden rounded-lg"></div>
+      <textarea id="xmlInput" class="hidden"></textarea>
+      <div id="xmlError" class="hidden mt-2 text-xs text-red-400 bg-red-950/30 border border-red-900/30 rounded-lg px-3 py-2"></div>
+    </div>
+    <div class="px-5 py-3 border-t border-gray-700 flex items-center justify-between flex-shrink-0">
+      <span id="xmlLineCount" class="text-xs text-gray-600"></span>
+      <div class="flex gap-3">
+        <button onclick="clearXml()" class="text-xs text-gray-500 hover:text-gray-300 px-3 py-1.5 transition-colors">Clear</button>
+        <button onclick="closeXmlEditor()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm px-6 py-1.5 rounded-lg transition-colors font-medium">Done</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Rule Edit Modal -->
+<div id="ruleModal" class="hidden fixed inset-0 bg-black/60 modal-overlay z-50 flex items-center justify-center p-4">
+  <div class="modal-box bg-gray-900 border border-gray-700 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl">
+    <div class="px-6 py-4 border-b border-gray-700 flex items-center justify-between">
+      <h3 id="modalTitle" class="font-semibold text-white">Edit Rule</h3>
+      <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 text-xl leading-none transition-colors">&times;</button>
+    </div>
+    <div class="p-6 space-y-4">
+      <input type="hidden" id="modalRuleKey">
+      <input type="hidden" id="modalIsNew" value="false">
+      <div>
+        <label class="block text-xs font-medium text-gray-400 mb-1">Name</label>
+        <input id="modalName" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-all">
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-gray-400 mb-1">Severity</label>
+          <select id="modalSeverity" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-all">
+            <option>BLOCKER</option><option>CRITICAL</option><option>MAJOR</option><option>MINOR</option><option>INFO</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-400 mb-1">Type</label>
+          <select id="modalType" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-all">
+            <option>CODE_SMELL</option><option>BUG</option><option>VULNERABILITY</option><option>SECURITY_HOTSPOT</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-400 mb-1">File Pattern (Ant-style)</label>
+        <input id="modalFilePattern" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-all" placeholder="**/global.xml">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-400 mb-1">XPath Expression</label>
+        <textarea id="modalExpression" rows="4" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-300 font-mono focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-all"></textarea>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-400 mb-1">Issue Message</label>
+        <input id="modalMessage" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-all">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-gray-400 mb-1">Quick Fix Suggestion <span class="text-gray-600">(optional)</span></label>
+        <input id="modalQuickFix" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-all" placeholder="e.g. Replace hardcoded value with ${prop}">
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button onclick="saveRule()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm px-6 py-2 rounded-lg transition-colors font-medium">Save</button>
+        <button onclick="closeModal()" class="text-gray-500 hover:text-gray-300 text-sm px-4 py-2 transition-colors">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let allRules = [];
+let selectedKeys = new Set();
+let lastResults = [];
+let currentProfileName = '';
+let cmEditor = null;
+
+// ── Theme ──────────────────────────────────────────────────────────────────
+function toggleTheme() {
+  const isLight = document.documentElement.classList.toggle('light');
+  localStorage.setItem('theme', isLight ? 'light' : 'dark');
+  document.getElementById('themeIconDark').classList.toggle('hidden', isLight);
+  document.getElementById('themeIconLight').classList.toggle('hidden', !isLight);
+  if (cmEditor) cmEditor.setOption('theme', isLight ? 'default' : 'material-darker');
+}
+(function initTheme() {
+  const isLight = document.documentElement.classList.contains('light');
+  document.getElementById('themeIconDark').classList.toggle('hidden', isLight);
+  document.getElementById('themeIconLight').classList.toggle('hidden', !isLight);
+})();
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+function showToast(msg, type) {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  const bg = type === 'error' ? 'bg-red-600' : type === 'warn' ? 'bg-amber-600' : 'bg-emerald-600';
+  t.className = `toast ${bg} text-white text-sm px-4 py-2.5 rounded-lg shadow-lg font-medium`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+// ── Ant-style WildcardPattern ──────────────────────────────────────────────
+const _SPECIAL = new Set('()[]^$.{}+|'.split(''));
+const _patternCache = {};
+function antToRegex(p) {
+  if (_patternCache[p]) return _patternCache[p];
+  let s = '^', i = (p[0]==='/'||p[0]==='\\') ? 1 : 0;
+  while (i < p.length) {
+    const c = p[i];
+    if (_SPECIAL.has(c)) s += '\\' + c;
+    else if (c === '*') {
+      if (i+1<p.length && p[i+1]==='*') {
+        if (i+2<p.length && (p[i+2]==='/'||p[i+2]==='\\')) { s+='(?:.*/|)'; i+=2; }
+        else { s+='.*'; i+=1; }
+      } else s+='[^/]*?';
+    } else if (c==='?') s+='[^/]';
+    else if (c==='/'||c==='\\') s+='/';
+    else s+=c;
+    i++;
+  }
+  s+='$';
+  const r = new RegExp(s);
+  _patternCache[p] = r;
+  return r;
+}
+function wildcardMatch(pat, val) { return antToRegex(pat.trim()).test(val.replace(/^\/+|\/+$/g,'')); }
+function getMatchingRules(fp) {
+  if (!fp) return allRules;
+  return allRules.filter(r => !r.filePattern || wildcardMatch(r.filePattern, fp));
+}
+
+// ── Bootstrap ──────────────────────────────────────────────────────────────
+async function loadRules(preserveSelection) {
+  const saved = preserveSelection ? new Set(selectedKeys) : null;
+  const res = await fetch('/api/rules');
+  const data = await res.json();
+  allRules = data.rules || [];
+  if (data.profileName) {
+    currentProfileName = data.profileName;
+    document.getElementById('profileName').textContent = currentProfileName;
+    document.getElementById('profileStatus').classList.remove('hidden');
+  }
+  buildPatternDropdown();
+  if (saved) { selectedKeys = saved; renderRuleCatalog(); }
+  else onFilepathChanged();
+}
+document.addEventListener('DOMContentLoaded', () => loadRules(false));
+
+// ── File Pattern Dropdown ──────────────────────────────────────────────────
+function buildPatternDropdown() {
+  const sel = document.getElementById('filePatternSelect');
+  const pats = [...new Set(allRules.map(r=>r.filePattern).filter(Boolean))].sort();
+  const toExample = {};
+  for (const p of pats) {
+    const m = p.match(/\*\*\/(?:(.+?)\/)?(\*?\w+\.xml\s*)/);
+    if (m) { const d=m[1]?m[1]+'/':''; toExample[p]=`src/main/mule/${d}${m[2].trim().replace('*','example')}`; }
+    else toExample[p] = p.replace(/\*\*\//g,'src/main/mule/');
+  }
+  let opts = '<option value="">-- Select from rule patterns --</option>';
+  for (const p of pats) {
+    const cnt = allRules.filter(r=>r.filePattern===p).length;
+    opts += `<option value="${toExample[p]}" data-pattern="${p}">${toExample[p]} (${cnt} rules)</option>`;
+  }
+  sel.innerHTML = opts;
+}
+function onPatternSelected() {
+  const v = document.getElementById('filePatternSelect').value;
+  if (v) document.getElementById('filepathInput').value = v;
+  onFilepathChanged();
+}
+function onFilepathChanged() {
+  const fp = document.getElementById('filepathInput').value.trim();
+  const matching = getMatchingRules(fp);
+  selectedKeys = new Set(matching.filter(r=>r.engine==='xpath'&&r.expression).map(r=>r.ruleKey));
+  renderRuleCatalog();
+}
+
+// ── CodeMirror XML Editor ──────────────────────────────────────────────────
+function initCodeMirror() {
+  if (cmEditor) return;
+  const wrap = document.getElementById('cmEditorWrap');
+  const isLight = document.documentElement.classList.contains('light');
+  cmEditor = CodeMirror(wrap, {
+    value: document.getElementById('xmlInput').value || '',
+    mode: 'xml',
+    theme: isLight ? 'default' : 'material-darker',
+    lineNumbers: true,
+    lineWrapping: false,
+    matchBrackets: true,
+    autoCloseTags: true,
+    indentUnit: 2,
+    tabSize: 2,
+  });
+  cmEditor.on('change', () => {
+    document.getElementById('xmlInput').value = cmEditor.getValue();
+    updateXmlLineCount();
+  });
+}
+function openXmlEditor() {
+  document.getElementById('xmlModal').classList.remove('hidden');
+  if (!cmEditor) initCodeMirror();
+  else cmEditor.setValue(document.getElementById('xmlInput').value || '');
+  setTimeout(() => cmEditor.refresh(), 50);
+  updateXmlLineCount();
+}
+function closeXmlEditor() {
+  document.getElementById('xmlModal').classList.add('hidden');
+  updateXmlPreview();
+}
+function clearXml() {
+  if (cmEditor) cmEditor.setValue('');
+  document.getElementById('xmlInput').value = '';
+  document.getElementById('xmlError').classList.add('hidden');
+  updateXmlLineCount();
+}
+function updateXmlPreview() {
+  const xml = (cmEditor ? cmEditor.getValue() : document.getElementById('xmlInput').value).trim();
+  const preview = document.getElementById('xmlPreview');
+  const status = document.getElementById('xmlStatus');
+  if (!xml) {
+    preview.textContent = 'Click to add XML content...';
+    preview.className = 'text-xs text-gray-500 font-mono truncate';
+    status.textContent = '';
+  } else {
+    const lines = xml.split('\n');
+    const firstMeaningful = lines.find(l => l.trim() && !l.trim().startsWith('<?')) || lines[0];
+    preview.textContent = firstMeaningful.trim();
+    preview.className = 'text-xs text-gray-300 font-mono truncate';
+    status.textContent = `${lines.length} lines`;
+  }
+}
+function updateXmlLineCount() {
+  const xml = cmEditor ? cmEditor.getValue() : document.getElementById('xmlInput').value;
+  const count = xml ? xml.split('\n').length : 0;
+  document.getElementById('xmlLineCount').textContent = count ? `${count} lines` : '';
+}
+function beautifyXml() {
+  const raw = (cmEditor ? cmEditor.getValue() : '').trim();
+  if (!raw) return;
+  const errEl = document.getElementById('xmlError');
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(raw, 'application/xml');
+    const parseErr = doc.querySelector('parsererror');
+    if (parseErr) { errEl.textContent = 'XML Parse Error: ' + parseErr.textContent.split('\n')[0]; errEl.classList.remove('hidden'); return; }
+    errEl.classList.add('hidden');
+    const ser = new XMLSerializer();
+    let xmlStr = ser.serializeToString(doc).replace(/>\s+</g, '><');
+    let formatted = '', indent = 0;
+    const nodes = xmlStr.match(/<[^>]+>|[^<]+/g) || [];
+    for (const node of nodes) {
+      if (node.startsWith('</')) { indent--; formatted += '  '.repeat(Math.max(indent,0)) + node + '\n'; }
+      else if (node.startsWith('<') && !node.startsWith('<?') && !node.startsWith('<!') && node.endsWith('/>')) { formatted += '  '.repeat(indent) + node + '\n'; }
+      else if (node.startsWith('<') && !node.startsWith('<?') && !node.startsWith('<!') && !node.includes('</')) { formatted += '  '.repeat(indent) + node + '\n'; indent++; }
+      else { const t = node.trim(); if (t) formatted += '  '.repeat(indent) + t + '\n'; }
+    }
+    if (cmEditor) cmEditor.setValue(formatted.trimEnd());
+    updateXmlLineCount();
+  } catch (e) { errEl.textContent = 'Failed to beautify: ' + e.message; errEl.classList.remove('hidden'); }
+}
+
+// ── Profile Import ─────────────────────────────────────────────────────────
+document.getElementById('profileInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const text = await file.text();
+  const nm = text.match(/<name>([^<]+)<\/name>/);
+  const profileName = nm ? nm[1] : file.name.replace('.xml','');
+  const res = await fetch('/api/import-profile', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({xml:text, profileName})});
+  const data = await res.json();
+  if (data.error) { showToast('Import error: '+data.error, 'error'); return; }
+  allRules = data.rules;
+  currentProfileName = data.profileName || profileName;
+  document.getElementById('profileName').textContent = currentProfileName;
+  document.getElementById('profileStatus').classList.remove('hidden');
+  buildPatternDropdown();
+  onFilepathChanged();
+  showToast(`Imported "${currentProfileName}" (${allRules.length} rules)`);
+  e.target.value = '';
+});
+async function clearProfile() {
+  if (!confirm('Clear all rules from the current quality profile?')) return;
+  await fetch('/api/profile', {method:'DELETE'});
+  currentProfileName = ''; allRules = [];
+  document.getElementById('profileStatus').classList.add('hidden');
+  buildPatternDropdown(); onFilepathChanged();
+  showToast('Profile cleared');
+}
+
+// ── XML File Upload ────────────────────────────────────────────────────────
+document.getElementById('xmlFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const text = await file.text();
+  document.getElementById('xmlInput').value = text;
+  if (cmEditor) cmEditor.setValue(text);
+  updateXmlLineCount();
+  if (!document.getElementById('filepathInput').value) {
+    document.getElementById('filepathInput').value = file.name;
+    onFilepathChanged();
+  }
+  e.target.value = '';
+});
+
+// ── Rule Selection ─────────────────────────────────────────────────────────
+function toggleRule(key, ev) { ev.stopPropagation(); selectedKeys.has(key)?selectedKeys.delete(key):selectedKeys.add(key); renderRuleCatalog(); }
+function selectAll() { for (const r of getVisibleRules()) if (r.engine==='xpath'&&r.expression) selectedKeys.add(r.ruleKey); renderRuleCatalog(); }
+function deselectAll() { selectedKeys.clear(); renderRuleCatalog(); }
+function getVisibleRules() {
+  const fp = document.getElementById('filepathInput').value.trim();
+  const q = document.getElementById('ruleSearch').value.toLowerCase();
+  let rules = fp ? getMatchingRules(fp) : allRules;
+  if (q) rules = rules.filter(r=> r.name.toLowerCase().includes(q)||r.ruleKey.toLowerCase().includes(q)||(r.expression||'').toLowerCase().includes(q)||(r.filePattern||'').toLowerCase().includes(q));
+  return rules;
+}
+
+// ── Rule Catalog ───────────────────────────────────────────────────────────
+function renderRuleCatalog() {
+  const ct = document.getElementById('ruleCatalog');
+  const fp = document.getElementById('filepathInput').value.trim();
+  const vis = getVisibleRules();
+  document.getElementById('ruleCount').textContent = `${allRules.length} rules`;
+  document.getElementById('matchingCount').textContent = fp
+    ? `${vis.length} matching "${fp.split('/').pop()}" \u00B7 ${selectedKeys.size} selected`
+    : `${vis.length} rules \u00B7 ${selectedKeys.size} selected`;
+
+  if (!allRules.length) {
+    ct.innerHTML = `<div class="text-center py-10">
+      <svg class="mx-auto mb-2 w-10 h-10 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+      <div class="text-gray-500 text-xs font-medium">No rules loaded</div>
+      <div class="text-gray-600 text-[10px] mt-1">Import a quality profile to get started</div>
+    </div>`;
+    return;
+  }
+
+  ct.innerHTML = vis.map(r => {
+    const bi = r.engine==='builtin', sel = selectedKeys.has(r.ruleKey), can = !bi&&r.expression;
+    return `
+      <div class="bg-gray-900 rounded-lg p-2.5 hover:bg-gray-800 transition-all type-${r.type} ${sel?'ring-1 ring-indigo-500/60 bg-indigo-950/10':''} ${!sel&&can?'opacity-50':bi?'opacity-40':''} flex items-start gap-2 cursor-pointer" onclick="openRule('${r.ruleKey}')">
+        ${can ? `<input type="checkbox" ${sel?'checked':''} class="mt-1 flex-shrink-0 cursor-pointer accent-indigo-500" onclick="toggleRule('${r.ruleKey}',event)">` : '<div class="w-4 flex-shrink-0"></div>'}
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 mb-0.5">
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded severity-${r.severity}">${r.severity}</span>
+            ${bi?'<span class="text-[10px] bg-gray-700 text-gray-400 px-1.5 py-0.5 rounded">Built-in</span>':''}
+            <span class="text-[10px] text-gray-500 truncate font-mono">${r.ruleKey.split(':')[1]||r.ruleKey}</span>
+          </div>
+          <div class="text-xs text-gray-300 truncate">${r.name}</div>
+          ${r.filePattern?`<div class="text-[10px] text-gray-600 mt-0.5 truncate font-mono">${r.filePattern}</div>`:''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ── Rule Modal ─────────────────────────────────────────────────────────────
+function openRule(key) {
+  const r = allRules.find(x=>x.ruleKey===key); if (!r) return;
+  document.getElementById('modalRuleKey').value = r.ruleKey;
+  document.getElementById('modalIsNew').value = 'false';
+  document.getElementById('modalTitle').textContent = r.name||r.ruleKey;
+  document.getElementById('modalName').value = r.name||'';
+  document.getElementById('modalSeverity').value = r.severity||'MAJOR';
+  document.getElementById('modalType').value = r.type||'CODE_SMELL';
+  document.getElementById('modalFilePattern').value = r.filePattern||'';
+  document.getElementById('modalExpression').value = r.expression||'';
+  document.getElementById('modalMessage').value = r.message||'';
+  document.getElementById('modalQuickFix').value = r.quickFix||'';
+  document.getElementById('ruleModal').classList.remove('hidden');
+}
+function openCreateRule() {
+  const idx = allRules.filter(r=>r.ruleKey.startsWith('custom:')).length + 1;
+  document.getElementById('modalRuleKey').value = `custom:rule_${String(idx).padStart(3,'0')}`;
+  document.getElementById('modalIsNew').value = 'true';
+  document.getElementById('modalTitle').textContent = 'Create New Rule';
+  document.getElementById('modalName').value = '';
+  document.getElementById('modalSeverity').value = 'MAJOR';
+  document.getElementById('modalType').value = 'CODE_SMELL';
+  document.getElementById('modalFilePattern').value = '';
+  document.getElementById('modalExpression').value = '';
+  document.getElementById('modalMessage').value = '';
+  document.getElementById('modalQuickFix').value = '';
+  document.getElementById('ruleModal').classList.remove('hidden');
+}
+function closeModal() { document.getElementById('ruleModal').classList.add('hidden'); }
+async function saveRule() {
+  const key = document.getElementById('modalRuleKey').value;
+  const isNew = document.getElementById('modalIsNew').value === 'true';
+  const payload = {
+    ruleKey:key, name:document.getElementById('modalName').value, severity:document.getElementById('modalSeverity').value,
+    type:document.getElementById('modalType').value, filePattern:document.getElementById('modalFilePattern').value,
+    expression:document.getElementById('modalExpression').value, message:document.getElementById('modalMessage').value,
+    quickFix:document.getElementById('modalQuickFix').value,
+  };
+  if (isNew) {
+    payload.engine = 'xpath';
+    payload.templateKey = 'XPathCheck';
+    payload.repositoryKey = 'custom';
+    payload.enabled = true;
+    await fetch('/api/rules', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+  } else {
+    await fetch('/api/rules', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+  }
+  await loadRules(true);
+  closeModal();
+  showToast(isNew ? 'Rule created' : 'Rule saved');
+}
+
+// ── Analysis ───────────────────────────────────────────────────────────────
+async function runAnalysis() {
+  const xml = cmEditor ? cmEditor.getValue() : document.getElementById('xmlInput').value;
+  const filepath = document.getElementById('filepathInput').value || 'file.xml';
+  if (!xml) { showToast('Add XML content first', 'warn'); return; }
+  const ruleKeys = [...selectedKeys];
+  if (!ruleKeys.length) { showToast('No rules selected', 'warn'); return; }
+
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span><span>Analyzing...</span>';
+
+  const res = await fetch('/api/analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({xml, filepath, ruleKeys})});
+  const data = await res.json();
+  lastResults = data.results;
+
+  btn.disabled = false;
+  btn.innerHTML = '<span>Analyze Selected Rules</span>';
+
+  renderResults(data, xml);
+  // Tab title badge
+  const s = data.summary;
+  document.title = s.failed > 0 ? `(${s.failed} issues) SonarQube XML Rule Validator` : 'SonarQube XML Rule Validator';
+}
+
+// ── Render Results ─────────────────────────────────────────────────────────
+let lastXmlContent = '';
+let activeFilter = 'all';
+
+function renderResults(data, xmlContent) {
+  lastXmlContent = xmlContent;
+  const s = data.summary;
+  activeFilter = 'all';
+
+  document.getElementById('summaryBadges').innerHTML = `
+    <button onclick="setFilter('all')" id="filterAll" class="filter-btn active px-2.5 py-1 rounded-lg text-xs font-medium transition-all">All ${s.failed+s.passed+s.errors}</button>
+    <button onclick="setFilter('fail')" id="filterFail" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium transition-all">${s.failed} Failed</button>
+    <button onclick="setFilter('pass')" id="filterPass" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium transition-all">${s.passed} Passed</button>
+    ${s.errors?`<button onclick="setFilter('error')" id="filterError" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium transition-all">${s.errors} Errors</button>`:''}
+  `;
+  updateFilterStyles();
+
+  renderResultsTable(data.results);
+  renderIssueCards(data.results, xmlContent);
+}
+
+function setFilter(filter) {
+  activeFilter = filter;
+  updateFilterStyles();
+  const filtered = filterResults(lastResults);
+  renderResultsTable(filtered);
+  renderIssueCards(filtered, lastXmlContent);
+}
+
+function filterResults(results) {
+  if (activeFilter === 'all') return results;
+  return results.filter(r => r.status === activeFilter);
+}
+
+function updateFilterStyles() {
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.classList.remove('active', 'bg-indigo-600', 'text-white', 'bg-gray-800', 'text-gray-400', 'hover:bg-gray-700',
+      'bg-red-900/50', 'text-red-400', 'bg-emerald-900/50', 'text-emerald-400', 'bg-amber-900/50', 'text-amber-400');
+  });
+  const allBtn = document.getElementById('filterAll');
+  const failBtn = document.getElementById('filterFail');
+  const passBtn = document.getElementById('filterPass');
+  const errorBtn = document.getElementById('filterError');
+
+  if (allBtn) { allBtn.classList.add(activeFilter==='all' ? 'bg-indigo-600' : 'bg-gray-800', activeFilter==='all' ? 'text-white' : 'text-gray-400', 'hover:bg-gray-700'); }
+  if (failBtn) { failBtn.classList.add(activeFilter==='fail' ? 'bg-red-600' : 'bg-gray-800', activeFilter==='fail' ? 'text-white' : 'text-red-400', 'hover:bg-gray-700'); }
+  if (passBtn) { passBtn.classList.add(activeFilter==='pass' ? 'bg-emerald-600' : 'bg-gray-800', activeFilter==='pass' ? 'text-white' : 'text-emerald-400', 'hover:bg-gray-700'); }
+  if (errorBtn) { errorBtn.classList.add(activeFilter==='error' ? 'bg-amber-600' : 'bg-gray-800', activeFilter==='error' ? 'text-white' : 'text-amber-400', 'hover:bg-gray-700'); }
+}
+
+function renderResultsTable(results) {
+  const wrap = document.getElementById('resultsTableWrap');
+  wrap.classList.remove('hidden');
+  const sc = {fail:'text-red-400',pass:'text-emerald-400',skipped:'text-gray-600',error:'text-amber-400',builtin:'text-gray-600'};
+
+  document.getElementById('resultsBody').innerHTML = results.map((r,i) => {
+    const ic = r.issues?r.issues.length:0;
+    const stripe = i%2===0 ? '' : 'bg-gray-900/30';
+    const clickable = r.status === 'fail' || r.status === 'error';
+    const cardId = 'card-' + r.ruleKey.replace(/[^a-zA-Z0-9]/g,'_');
+    return `<tr class="${r.status==='fail'?'bg-red-950/20':stripe} border-b border-gray-800/50 hover:bg-gray-800/50 transition-colors ${clickable?'cursor-pointer':''}" data-rule-key="${r.ruleKey}" onclick="scrollToCard('${cardId}', '${r.status}')">
+      <td class="px-5 py-2 text-xs text-gray-300">${r.name||r.ruleKey}</td>
+      <td class="px-2 py-2"><span class="text-[10px] font-semibold px-1.5 py-0.5 rounded severity-${r.severity}">${r.severity}</span></td>
+      <td class="px-2 py-2 text-xs text-gray-500">${r.type}</td>
+      <td class="px-2 py-2 text-xs ${sc[r.status]||''}">${ic}</td>
+      <td class="px-2 py-2 text-xs font-semibold ${sc[r.status]||''}">${r.status.toUpperCase()}</td>
+    </tr>`;
+  }).join('');
+}
+
+function scrollToCard(cardId, status) {
+  const card = document.getElementById(cardId);
+  if (!card) return;
+  card.classList.remove('collapsed');
+  const chev = document.getElementById('chev-' + cardId);
+  if (chev) chev.classList.remove('rotated');
+  const wrapper = card.closest('.issue-card-wrapper');
+  if (wrapper) {
+    wrapper.classList.add('ring-2', 'ring-indigo-500/70');
+    wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => wrapper.classList.remove('ring-2', 'ring-indigo-500/70'), 2000);
+  }
+}
+
+function renderIssueCards(results, xmlContent) {
+  const lines = xmlContent.split('\n');
+  const cards = document.getElementById('issueCards');
+  const controls = document.getElementById('issueControls');
+  const failures = results.filter(r=>r.status==='fail');
+  const passed = results.filter(r=>r.status==='pass');
+  const errors = results.filter(r=>r.status==='error');
+
+  if (!failures.length && !errors.length && !passed.length) {
+    controls.classList.add('hidden');
+    cards.innerHTML = `<div class="text-center py-10">
+      <div class="text-gray-500 text-sm font-medium">No results match this filter</div>
+    </div>`;
+    return;
+  }
+
+  if (!failures.length && !errors.length && passed.length) {
+    controls.classList.add('hidden');
+    cards.innerHTML = `<div class="text-center py-10">
+      <div class="text-emerald-400 text-4xl mb-3">&#10003;</div>
+      <div class="text-emerald-400 font-semibold text-lg">All ${passed.length} rules passed</div>
+      <div class="text-gray-500 text-sm mt-1">No issues found</div>
+    </div>
+    <div class="px-4 pb-4 space-y-1.5">
+      ${passed.map(r => {
+        const cardId = 'card-' + r.ruleKey.replace(/[^a-zA-Z0-9]/g,'_');
+        return `<div class="issue-card-wrapper rounded-xl transition-all duration-300" id="wrap-${cardId}">
+          <div class="bg-gray-900/50 rounded-xl border border-gray-800 px-4 py-2.5 flex items-center gap-3">
+            <span class="text-emerald-400">&#10003;</span>
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded severity-${r.severity}">${r.severity}</span>
+            <span class="text-xs text-gray-500">${r.type}</span>
+            <span class="text-sm text-gray-300 flex-1">${r.name||r.ruleKey}</span>
+            <span class="text-[10px] text-emerald-400 font-semibold">PASS</span>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+    return;
+  }
+
+  controls.classList.remove('hidden');
+  let html = '';
+
+  for (const r of failures) {
+    const issCount = r.issues.length;
+    const cardId = 'card-' + r.ruleKey.replace(/[^a-zA-Z0-9]/g,'_');
+    html += `<div class="issue-card-wrapper rounded-xl transition-all duration-300" id="wrap-${cardId}">`;
+    html += `<div class="bg-gray-900 rounded-xl border border-gray-800 overflow-hidden shadow-sm">`;
+    html += `<div class="px-4 py-2.5 border-b border-gray-800 flex items-center gap-3 cursor-pointer select-none" onclick="toggleCard('${cardId}')">
+      <svg class="chevron w-3.5 h-3.5 text-gray-500 flex-shrink-0" id="chev-${cardId}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+      <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded severity-${r.severity}">${r.severity}</span>
+      <span class="text-xs text-gray-500">${r.type}</span>
+      <span class="text-sm text-white font-medium flex-1">${r.name||r.ruleKey}</span>
+      <span class="text-[10px] text-red-400 font-semibold">${issCount} issue${issCount>1?'s':''}</span>
+    </div>`;
+    html += `<div class="card-body" id="${cardId}">`;
+
+    for (const iss of r.issues) {
+      if (iss.fileLevel || !iss.line) {
+        html += `<div class="issue-msg px-4 py-2.5 mx-4 my-3 rounded-lg text-sm text-red-300">${escHtml(r.message)}</div>`;
+      } else {
+        const lineNum = iss.line;
+        const startLine = Math.max(0, lineNum - 1 - 2);
+        const endLine = Math.min(lines.length, lineNum + 1);
+        html += `<div class="border-b border-gray-800 last:border-b-0"><div class="overflow-x-auto">`;
+        for (let i = startLine; i < endLine; i++) {
+          const ln = i+1, isHit = ln===lineNum;
+          html += `<div class="flex ${isHit?'issue-line':''}">
+            <span class="code-gutter text-right pr-3 pl-3 py-0 text-[11px] select-none ${isHit?'text-red-400 font-bold':'text-gray-600'} border-r border-gray-800 flex-shrink-0">${ln}</span>
+            <pre class="code-line text-[12px] py-0 px-3 whitespace-pre overflow-x-auto ${isHit?'text-gray-200':'text-gray-500'}">${escHtml(lines[i]||'')}</pre>
+          </div>`;
+          if (isHit) {
+            html += `<div class="flex"><span class="code-gutter border-r border-gray-800 flex-shrink-0"></span>
+              <div class="issue-msg px-3 py-2 mx-2 my-1 rounded-lg text-xs text-red-300 flex-1">${escHtml(r.message)}</div></div>`;
+          }
+        }
+        html += `</div></div>`;
+      }
+    }
+    if (r.quickFix) {
+      html += `<div class="quickfix-msg px-4 py-2 mx-4 my-2 rounded-lg text-xs text-cyan-300 flex items-start gap-2">
+        <svg class="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-cyan-400" fill="currentColor" viewBox="0 0 20 20"><path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 5.757a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464A1 1 0 106.464 5.05l-.707-.707a1 1 0 00-1.414 1.414l.707.707zM4 11a1 1 0 100-2H3a1 1 0 000 2h1zM10 18a1 1 0 001-1v-1a1 1 0 10-2 0v1a1 1 0 001 1zM7 10a3 3 0 116 0 3 3 0 01-6 0z"/></svg>
+        <span><strong>Quick fix:</strong> ${escHtml(r.quickFix)}</span>
+      </div>`;
+    }
+    html += `</div></div></div>`;
+  }
+
+  for (const r of errors) {
+    const cardId = 'card-' + r.ruleKey.replace(/[^a-zA-Z0-9]/g,'_');
+    html += `<div class="issue-card-wrapper rounded-xl transition-all duration-300" id="wrap-${cardId}">
+      <div class="bg-gray-900 rounded-xl border border-amber-900/50 overflow-hidden shadow-sm">
+        <div class="px-4 py-2.5 flex items-center gap-3">
+          <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-900/50 text-amber-400">ERROR</span>
+          <span class="text-sm text-amber-300">${r.name||r.ruleKey}</span>
+        </div>
+        <div class="px-4 pb-3 text-xs text-amber-400/80 font-mono">${r.log.filter(l=>l.includes('error')||l.includes('Error')).map(escHtml).join('<br>')}</div>
+      </div>
+    </div>`;
+  }
+
+  if (passed.length) {
+    html += `<div class="issue-card-wrapper rounded-xl transition-all duration-300" id="wrap-passed-rules-list">
+      <div class="bg-gray-900/50 rounded-xl border border-gray-800 overflow-hidden">
+        <div class="px-4 py-3 flex items-center gap-3 cursor-pointer select-none" onclick="toggleCard('passed-rules-list')">
+          <svg class="chevron w-3.5 h-3.5 text-gray-500 flex-shrink-0 rotated" id="chev-passed-rules-list" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          <span class="text-emerald-400 text-lg">&#10003;</span>
+          <span class="text-sm text-gray-400 font-medium">${passed.length} rule${passed.length>1?'s':''} passed</span>
+        </div>
+        <div class="card-body collapsed" id="passed-rules-list">
+          <div class="px-4 pb-3 flex flex-wrap gap-1.5">
+            ${passed.map(r => `<span class="text-[11px] bg-emerald-900/20 text-emerald-400 border border-emerald-800/30 px-2 py-0.5 rounded-md font-mono">${r.ruleKey.split(':')[1]||r.ruleKey}</span>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+  cards.innerHTML = html;
+}
+
+// ── Collapsible Cards ──────────────────────────────────────────────────────
+function toggleCard(id) {
+  const el = document.getElementById(id);
+  const chev = document.getElementById('chev-'+id);
+  if (!el) return;
+  el.classList.toggle('collapsed');
+  if (chev) chev.classList.toggle('rotated');
+}
+function expandAll() {
+  document.querySelectorAll('.card-body').forEach(el => el.classList.remove('collapsed'));
+  document.querySelectorAll('.chevron').forEach(el => el.classList.remove('rotated'));
+}
+function collapseAll() {
+  document.querySelectorAll('.card-body').forEach(el => el.classList.add('collapsed'));
+  document.querySelectorAll('.chevron').forEach(el => el.classList.add('rotated'));
+}
+
+function escHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ── Export ──────────────────────────────────────────────────────────────────
+function exportMarkdown() {
+  if (!lastResults.length) { showToast('Run analysis first', 'warn'); return; }
+  const fp = document.getElementById('filepathInput').value || 'file.xml';
+  let md = `# SonarQube Rule Validation Report\n\n**File:** ${fp}\n**Profile:** ${currentProfileName||'Custom'}\n**Date:** ${new Date().toISOString().split('T')[0]}\n\n`;
+  md += `| Rule Key | Severity | Type | Issues | Status |\n|----------|----------|------|--------|--------|\n`;
+  lastResults.forEach(r => { md += `| ${r.ruleKey} | ${r.severity} | ${r.type} | ${r.issues?r.issues.length:0} | ${r.status.toUpperCase()} |\n`; });
+  const fails = lastResults.filter(r=>r.status==='fail');
+  if (fails.length) {
+    md += `\n## Issues Found\n\n`;
+    fails.forEach(r => {
+      md += `### ${r.ruleKey}\n\n**Message:** ${r.message}\n\n`;
+      if (r.quickFix) md += `**Quick Fix:** ${r.quickFix}\n\n`;
+      r.issues.forEach(iss => { md += iss.line ? `- Line ${iss.line}: \`${iss.snippet}\`\n` : `- File-level issue\n`; });
+      md += '\n';
+    });
+  }
+  const blob = new Blob([md], {type:'text/markdown'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `sonar-report-${fp.replace(/[^a-zA-Z0-9]/g,'-')}.md`; a.click();
+  showToast('Report exported');
+}
+</script>
+</body>
+</html>

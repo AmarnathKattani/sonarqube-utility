@@ -1,0 +1,13 @@
+version: 1.0
+runtime: python312
+build:
+  commands:
+    build:
+      - pip install -r requirements.txt
+run:
+  command: python sonar_validator.py
+  network:
+    port: 8080
+  env:
+    - name: PORT
+      value: "8080"

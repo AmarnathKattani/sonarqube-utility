@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+.cursor/
+*.md
+rules.json
+railway.toml
+apprunner.yaml
+.dockerignore
+Dockerfile

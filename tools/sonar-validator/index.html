@@ -54,6 +54,13 @@ if(localStorage.getItem('theme')==='light') document.documentElement.classList.a
   .spinner { border:2px solid rgba(255,255,255,0.2); border-top-color:#fff; border-radius:50%; width:16px; height:16px; animation:spin 0.6s linear infinite; display:inline-block; }
   @keyframes spin { to { transform:rotate(360deg); } }
 
+  .modified-badge {
+    font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px;
+    background: rgba(251,146,60,0.15); color: #fb923c; border: 1px solid rgba(251,146,60,0.3);
+    cursor: help; white-space: nowrap;
+  }
+  .modified-rule { border-left: 3px solid #fb923c !important; }
+
   .filter-btn { cursor: pointer; user-select: none; }
   .filter-btn:hover { opacity: 0.9; }
   .issue-card-wrapper { transition: box-shadow 0.3s ease, ring 0.3s ease; }
@@ -110,6 +117,8 @@ if(localStorage.getItem('theme')==='light') document.documentElement.classList.a
   .light .severity-MAJOR { background: #fef3c7; color: #92400e; }
   .light .severity-MINOR { background: #dbeafe; color: #1e40af; }
   .light .severity-INFO { background: #e2e8f0; color: #475569; }
+  .light .modified-badge { background: rgba(234,88,12,0.1); color: #c2410c; border-color: rgba(234,88,12,0.25); }
+  .light .modified-rule { border-left-color: #ea580c !important; }
   .light .ring-indigo-500\/60 { --tw-ring-color: rgba(99,102,241,0.4) !important; }
   .light .bg-emerald-900\/30 { background: rgba(209,250,229,0.5) !important; }
   .light .text-emerald-600 { color: #059669 !important; }
@@ -335,6 +344,12 @@ if(localStorage.getItem('theme')==='light') document.documentElement.classList.a
 </div>
 
 <script>
+const BASE_PATH = (() => {
+  const p = window.location.pathname;
+  return p.endsWith('/') ? p : p.substring(0, p.lastIndexOf('/') + 1);
+})();
+function apiUrl(path) { return BASE_PATH + path.replace(/^\//, ''); }
+
 let allRules = [];
 let selectedKeys = new Set();
 let lastResults = [];
@@ -399,7 +414,7 @@ function getMatchingRules(fp) {
 // ── Bootstrap ──────────────────────────────────────────────────────────────
 async function loadRules(preserveSelection) {
   const saved = preserveSelection ? new Set(selectedKeys) : null;
-  const res = await fetch('/api/rules');
+  const res = await fetch(apiUrl('api/rules'));
   const data = await res.json();
   allRules = data.rules || [];
   if (data.profileName) {
@@ -532,7 +547,7 @@ document.getElementById('profileInput').addEventListener('change', async (e) => 
   const text = await file.text();
   const nm = text.match(/<name>([^<]+)<\/name>/);
   const profileName = nm ? nm[1] : file.name.replace('.xml','');
-  const res = await fetch('/api/import-profile', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({xml:text, profileName})});
+  const res = await fetch(apiUrl('api/import-profile'), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({xml:text, profileName})});
   const data = await res.json();
   if (data.error) { showToast('Import error: '+data.error, 'error'); return; }
   allRules = data.rules;
@@ -546,7 +561,7 @@ document.getElementById('profileInput').addEventListener('change', async (e) => 
 });
 async function clearProfile() {
   if (!confirm('Clear all rules from the current quality profile?')) return;
-  await fetch('/api/profile', {method:'DELETE'});
+  await fetch(apiUrl('api/profile'), {method:'DELETE'});
   currentProfileName = ''; allRules = [];
   document.getElementById('profileStatus').classList.add('hidden');
   buildPatternDropdown(); onFilepathChanged();
@@ -579,6 +594,17 @@ function getVisibleRules() {
   return rules;
 }
 
+// ── Deviation Detection ────────────────────────────────────────────────────
+const _fieldLabels = {name:'Name',severity:'Severity',type:'Type',expression:'XPath',filePattern:'File Pattern',message:'Message',quickFix:'Quick Fix'};
+function getModifiedFields(r) {
+  if (!r.originalValues || !Object.keys(r.originalValues).length) return [];
+  const changed = [];
+  for (const [k, v] of Object.entries(r.originalValues)) {
+    if ((r[k] || '') !== (v || '')) changed.push(_fieldLabels[k] || k);
+  }
+  return changed;
+}
+
 // ── Rule Catalog ───────────────────────────────────────────────────────────
 function renderRuleCatalog() {
   const ct = document.getElementById('ruleCatalog');
@@ -600,13 +626,16 @@ function renderRuleCatalog() {
 
   ct.innerHTML = vis.map(r => {
     const bi = r.engine==='builtin', sel = selectedKeys.has(r.ruleKey), can = !bi&&r.expression;
+    const mods = getModifiedFields(r);
+    const modBadge = mods.length ? `<span class="modified-badge" title="Changed: ${mods.join(', ')}">Modified</span>` : '';
     return `
-      <div class="bg-gray-900 rounded-lg p-2.5 hover:bg-gray-800 transition-all type-${r.type} ${sel?'ring-1 ring-indigo-500/60 bg-indigo-950/10':''} ${!sel&&can?'opacity-50':bi?'opacity-40':''} flex items-start gap-2 cursor-pointer" onclick="openRule('${r.ruleKey}')">
+      <div class="bg-gray-900 rounded-lg p-2.5 hover:bg-gray-800 transition-all type-${r.type} ${sel?'ring-1 ring-indigo-500/60 bg-indigo-950/10':''} ${mods.length?'modified-rule':''} ${!sel&&can?'opacity-50':bi?'opacity-40':''} flex items-start gap-2 cursor-pointer" onclick="openRule('${r.ruleKey}')">
         ${can ? `<input type="checkbox" ${sel?'checked':''} class="mt-1 flex-shrink-0 cursor-pointer accent-indigo-500" onclick="toggleRule('${r.ruleKey}',event)">` : '<div class="w-4 flex-shrink-0"></div>'}
         <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 mb-0.5">
+          <div class="flex items-center gap-2 mb-0.5 flex-wrap">
             <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded severity-${r.severity}">${r.severity}</span>
             ${bi?'<span class="text-[10px] bg-gray-700 text-gray-400 px-1.5 py-0.5 rounded">Built-in</span>':''}
+            ${modBadge}
             <span class="text-[10px] text-gray-500 truncate font-mono">${r.ruleKey.split(':')[1]||r.ruleKey}</span>
           </div>
           <div class="text-xs text-gray-300 truncate">${r.name}</div>
@@ -660,9 +689,9 @@ async function saveRule() {
     payload.templateKey = 'XPathCheck';
     payload.repositoryKey = 'custom';
     payload.enabled = true;
-    await fetch('/api/rules', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    await fetch(apiUrl('api/rules'), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
   } else {
-    await fetch('/api/rules', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    await fetch(apiUrl('api/rules'), {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
   }
   await loadRules(true);
   closeModal();
@@ -681,7 +710,7 @@ async function runAnalysis() {
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span><span>Analyzing...</span>';
 
-  const res = await fetch('/api/analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({xml, filepath, ruleKeys})});
+  const res = await fetch(apiUrl('api/analyze'), {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({xml, filepath, ruleKeys})});
   const data = await res.json();
   lastResults = data.results;
 

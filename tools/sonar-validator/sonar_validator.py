@@ -62,7 +62,13 @@ class RuleConfig:
     cleanCodeAttribute: str = ""
     impacts: list = field(default_factory=list)
     enabled: bool = True
+    originalValues: dict = field(default_factory=dict)
 
+
+_EDITABLE_FIELDS = ("name", "severity", "type", "expression", "filePattern", "message", "quickFix")
+
+def _snapshot(rc: "RuleConfig") -> dict:
+    return {f: getattr(rc, f) for f in _EDITABLE_FIELDS}
 
 RULES: list[RuleConfig] = []
 PROFILE_NAME: str = ""
@@ -405,6 +411,7 @@ def parse_quality_profile(xml_string: str) -> list[RuleConfig]:
             impacts=impacts,
             enabled=True,
         )
+        rc.originalValues = _snapshot(rc)
         rules.append(rc)
 
     return rules
@@ -572,6 +579,7 @@ async def import_profile(request: Request):
                     r.description = nr.description or r.description
                     r.cleanCodeAttribute = nr.cleanCodeAttribute or r.cleanCodeAttribute
                     r.impacts = nr.impacts or r.impacts
+                    r.originalValues = nr.originalValues
                     break
             updated += 1
         else:

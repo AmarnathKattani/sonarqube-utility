@@ -31,7 +31,7 @@
       "type": "CODE_SMELL",
       "engine": "xpath",
       "templateKey": "XPathCheck",
-      "expression": "//api-gateway:autodiscovery[not(starts-with(@apiId, '${') and substring(@apiId, string-length(@apiId) - 1) = '}')]",
+      "expression": "//api-gateway:autodiscovery[not(starts-with(@apiId, '${') and substring(@apiId, string-length(@apiId)) = '}')]",
       "filePattern": "**/global.xml",
       "message": "Please ensure that the API discovery value is referenced and not hard coded",
       "quickFix": "Replace hardcoded apiId value with ${apiId} property reference.",

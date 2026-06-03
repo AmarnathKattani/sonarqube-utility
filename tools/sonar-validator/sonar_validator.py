@@ -373,7 +373,10 @@ def parse_quality_profile(xml_string: str) -> list[RuleConfig]:
     Handles the <profile><rules><rule>... format with
     <parameters><parameter><key>/<value> for expression, message, filePattern.
     """
-    root = etree.fromstring(xml_string.encode("utf-8"))
+    parser = etree.XMLParser(
+        resolve_entities=False, no_network=True, huge_tree=False, dtd_validation=False,
+    )
+    root = etree.fromstring(xml_string.encode("utf-8"), parser=parser)
     rules: list[RuleConfig] = []
 
     for rule_elem in root.findall(".//rule"):
@@ -551,6 +554,32 @@ async def clear_profile():
     PROFILE_NAME = ""
     save_rules()
     return {"status": "cleared"}
+
+
+@app.post("/api/restore-rules")
+async def restore_rules(request: Request):
+    """Restore rules from JSON payload or reload the bundled rules.json."""
+    global RULES, PROFILE_NAME
+    body = await request.json() if (await request.body()) else {}
+
+    if body and "rules" in body:
+        PROFILE_NAME = body.get("profileName", PROFILE_NAME)
+        RULES = [RuleConfig(**r) for r in body["rules"]]
+    else:
+        bundled = APP_DIR / "rules.json"
+        if not bundled.exists():
+            return JSONResponse({"error": "No bundled rules.json found"}, status_code=404)
+        with open(bundled, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        PROFILE_NAME = data.get("profileName", "")
+        RULES = [RuleConfig(**r) for r in data.get("rules", [])]
+
+    save_rules()
+    return {
+        "status": "restored",
+        "total": len(RULES),
+        "profileName": PROFILE_NAME,
+    }
 
 
 @app.post("/api/import-profile")

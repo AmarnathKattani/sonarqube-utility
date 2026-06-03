@@ -12,15 +12,21 @@ Source-verified against:
 
 import copy
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass, field, asdict
+from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-# ---------------------------------------------------------------------------
-# Known quick-fix suggestions for common MuleSoft rules
-# ---------------------------------------------------------------------------
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse
+from lxml import etree
+import uvicorn
+
+logger = logging.getLogger("sonar-validator")
 
 KNOWN_FIXES: dict[str, str] = {
     "API_Discovery_hard_coded": "Replace hardcoded apiId value with ${apiId} property reference.",
@@ -34,11 +40,6 @@ KNOWN_FIXES: dict[str, str] = {
     "error_handling": "Add an error handler with on-error-propagate or on-error-continue.",
     "secure_properties": "Move sensitive values to a secure properties file with encryption.",
 }
-
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse
-from lxml import etree
-import uvicorn
 
 # ---------------------------------------------------------------------------
 # Data model
@@ -65,7 +66,10 @@ class RuleConfig:
 
 RULES: list[RuleConfig] = []
 PROFILE_NAME: str = ""
-RULES_PATH = Path(__file__).parent / "rules.json"
+
+APP_DIR = Path(__file__).parent
+_WRITABLE_DIR = Path(os.environ.get("DATA_DIR", "/tmp" if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") else str(APP_DIR)))
+RULES_PATH = _WRITABLE_DIR / "rules.json"
 
 # ---------------------------------------------------------------------------
 # WildcardPattern -- port of WildcardPattern.java from sonar-plugin-api
@@ -418,20 +422,25 @@ def _text(parent: etree._Element, tag: str, default: str = "") -> str:
 # ---------------------------------------------------------------------------
 
 def save_rules() -> None:
+    RULES_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(RULES_PATH, "w", encoding="utf-8") as f:
         json.dump({"profileName": PROFILE_NAME, "rules": [asdict(r) for r in RULES]}, f, indent=2, ensure_ascii=False)
+    logger.info("Saved %d rules to %s", len(RULES), RULES_PATH)
 
 
 def load_rules() -> None:
     global RULES, PROFILE_NAME
-    if RULES_PATH.exists():
-        with open(RULES_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, list):
-            RULES = [RuleConfig(**d) for d in data]
-        elif isinstance(data, dict):
-            PROFILE_NAME = data.get("profileName", "")
-            RULES = [RuleConfig(**d) for d in data.get("rules", [])]
+    for candidate in (RULES_PATH, APP_DIR / "rules.json"):
+        if candidate.exists():
+            with open(candidate, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                RULES = [RuleConfig(**d) for d in data]
+            elif isinstance(data, dict):
+                PROFILE_NAME = data.get("profileName", "")
+                RULES = [RuleConfig(**d) for d in data.get("rules", [])]
+            logger.info("Loaded %d rules from %s", len(RULES), candidate)
+            return
 
 
 # ---------------------------------------------------------------------------
@@ -443,12 +452,28 @@ from contextlib import asynccontextmanager
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
     load_rules()
+    logger.info("Data dir: %s (writable=%s)", _WRITABLE_DIR, os.access(_WRITABLE_DIR, os.W_OK))
     yield
 
 
 app = FastAPI(title="SonarQube XML Rule Validator", lifespan=lifespan)
-INDEX_HTML = Path(__file__).parent / "index.html"
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@lru_cache(maxsize=1)
+def _read_index_html() -> str:
+    return (APP_DIR / "index.html").read_text(encoding="utf-8")
 
 
 @app.get("/health")
@@ -458,7 +483,7 @@ async def health():
 
 @app.get("/", response_class=HTMLResponse)
 async def serve_ui():
-    return INDEX_HTML.read_text(encoding="utf-8")
+    return _read_index_html()
 
 
 @app.get("/api/rules")
@@ -646,8 +671,10 @@ async def test_expression(request: Request):
 # ---------------------------------------------------------------------------
 
 def _is_cloud():
-    """Detect if running on a managed cloud platform (Railway, App Runner, etc.)."""
-    cloud_vars = ("RAILWAY_ENVIRONMENT", "AWS_EXECUTION_ENV", "ECS_CONTAINER_METADATA_URI")
+    cloud_vars = (
+        "AWS_LAMBDA_FUNCTION_NAME", "AWS_EXECUTION_ENV",
+        "ECS_CONTAINER_METADATA_URI", "RAILWAY_ENVIRONMENT",
+    )
     return any(os.environ.get(v) for v in cloud_vars)
 
 

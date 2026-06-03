@@ -18,12 +18,15 @@ RUN apt-get update && \
 COPY --from=builder /install /usr/local
 
 WORKDIR /app
-COPY sonar_validator.py index.html ./
-RUN mkdir -p /app/data && chown -R appuser:appuser /app
+COPY sonar_validator.py index.html rules.json ./
+RUN mkdir -p /app/data /tmp && chown -R appuser:appuser /app /tmp
 
 USER appuser
 
 ENV PORT=8080
+ENV READINESS_CHECK_PATH=/health
+ENV AWS_LWA_READINESS_CHECK_PATH=/health
+ENV AWS_LWA_PORT=8080
 EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \

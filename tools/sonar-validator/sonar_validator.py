@@ -73,6 +73,9 @@ def _snapshot(rc: "RuleConfig") -> dict:
 RULES: list[RuleConfig] = []
 PROFILE_NAME: str = ""
 
+MAX_XML_SIZE = int(os.environ.get("MAX_XML_SIZE", 5 * 1024 * 1024))  # 5 MB default
+MAX_RULES_PER_REQUEST = int(os.environ.get("MAX_RULES_PER_REQUEST", 200))
+
 APP_DIR = Path(__file__).parent
 _WRITABLE_DIR = Path(os.environ.get("DATA_DIR", "/tmp" if os.environ.get("AWS_LAMBDA_FUNCTION_NAME") else str(APP_DIR)))
 RULES_PATH = _WRITABLE_DIR / "rules.json"
@@ -271,9 +274,15 @@ def evaluate_rule(
     else:
         result.log.append("No file pattern defined -- rule applies to all XML files.")
 
-    # -- Step 2: parse XML
+    # -- Step 2: parse XML (hardened against entity expansion & XXE)
     try:
-        root = etree.fromstring(xml_bytes)
+        parser = etree.XMLParser(
+            resolve_entities=False,
+            no_network=True,
+            huge_tree=False,
+            dtd_validation=False,
+        )
+        root = etree.fromstring(xml_bytes, parser=parser)
     except etree.XMLSyntaxError as e:
         result.status = "error"
         result.log.append(f"XML parse error: {e}")
@@ -598,6 +607,52 @@ async def import_profile(request: Request):
     }
 
 
+_MULESOFT_CORE_NS = "http://www.mulesoft.org/schema/mule/core"
+_VALID_ROOT_ELEMENTS = {"mule", "project"}
+
+
+def _validate_xml(xml_bytes: bytes) -> dict:
+    """Parse XML and perform structural validation.
+
+    Returns a dict with keys: valid (bool), error (str|None), warnings (list[str]).
+    """
+    warnings: list[str] = []
+    parser = etree.XMLParser(
+        resolve_entities=False,
+        no_network=True,
+        huge_tree=False,
+        dtd_validation=False,
+    )
+    try:
+        root = etree.fromstring(xml_bytes, parser=parser)
+    except etree.XMLSyntaxError as e:
+        return {"valid": False, "error": f"Malformed XML: {e}", "warnings": []}
+
+    local_name = etree.QName(root.tag).localname
+    namespace = etree.QName(root.tag).namespace
+
+    if local_name not in _VALID_ROOT_ELEMENTS:
+        warnings.append(
+            f"XML does not appear to be a MuleSoft configuration file "
+            f"(root element: <{local_name}>). Rule results may not be meaningful."
+        )
+    elif local_name == "mule":
+        if namespace and namespace != _MULESOFT_CORE_NS:
+            warnings.append(
+                f"Root <mule> element uses unexpected namespace '{namespace}'. "
+                f"Expected '{_MULESOFT_CORE_NS}'."
+            )
+        elif not namespace:
+            all_ns = set(root.nsmap.values()) if root.nsmap else set()
+            if _MULESOFT_CORE_NS not in all_ns:
+                warnings.append(
+                    f"MuleSoft core namespace '{_MULESOFT_CORE_NS}' not found in document. "
+                    f"This may not be a valid MuleSoft configuration."
+                )
+
+    return {"valid": True, "error": None, "warnings": warnings}
+
+
 @app.post("/api/analyze")
 async def analyze(request: Request):
     body = await request.json()
@@ -609,8 +664,23 @@ async def analyze(request: Request):
         return JSONResponse({"error": "No XML content provided"}, status_code=400)
 
     xml_bytes = xml_content.encode("utf-8")
+
+    if len(xml_bytes) > MAX_XML_SIZE:
+        return JSONResponse(
+            {"error": f"XML content exceeds maximum allowed size ({MAX_XML_SIZE} bytes)"},
+            status_code=413,
+        )
+
+    validation = _validate_xml(xml_bytes)
+    if not validation["valid"]:
+        return JSONResponse(
+            {"error": validation["error"], "validation": validation},
+            status_code=400,
+        )
+
     results = []
     summary = {"total": 0, "applicable": 0, "passed": 0, "failed": 0, "skipped": 0, "errors": 0, "builtin": 0}
+    evaluated_count = 0
 
     for rule in RULES:
         if not rule.enabled:
@@ -618,6 +688,11 @@ async def analyze(request: Request):
         if rule_keys and rule.ruleKey not in rule_keys:
             continue
 
+        if evaluated_count >= MAX_RULES_PER_REQUEST:
+            summary["skipped"] += 1
+            continue
+
+        evaluated_count += 1
         summary["total"] += 1
         er = evaluate_rule(xml_bytes, filepath, rule)
 
@@ -648,7 +723,7 @@ async def analyze(request: Request):
             "name": rule.name,
         })
 
-    return {"results": results, "summary": summary}
+    return {"results": results, "summary": summary, "validation": validation}
 
 
 @app.post("/api/test-expression")
@@ -660,17 +735,26 @@ async def test_expression(request: Request):
     if not xml_content or not expression:
         return JSONResponse({"error": "xml and expression are required"}, status_code=400)
 
+    xml_bytes = xml_content.encode("utf-8")
+
+    validation = _validate_xml(xml_bytes)
+    if not validation["valid"]:
+        return JSONResponse(
+            {"error": validation["error"], "validation": validation},
+            status_code=400,
+        )
+
     temp_rule = RuleConfig(
         ruleKey="__test__",
         expression=expression,
         message="Test expression",
     )
-    xml_bytes = xml_content.encode("utf-8")
     er = evaluate_rule(xml_bytes, "test.xml", temp_rule)
     return {
         "status": er.status,
         "issues": [{"line": iss.line, "snippet": iss.snippet, "fileLevel": iss.file_level} for iss in er.issues],
         "log": er.log,
+        "validation": validation,
     }
 
 

@@ -288,7 +288,7 @@ if(localStorage.getItem('theme')==='light') document.documentElement.classList.a
       <span id="xmlLineCount" class="text-xs text-gray-600"></span>
       <div class="flex gap-3">
         <button onclick="clearXml()" class="text-xs text-gray-500 hover:text-gray-300 px-3 py-1.5 transition-colors">Clear</button>
-        <button onclick="closeXmlEditor()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm px-6 py-1.5 rounded-lg transition-colors font-medium">Done</button>
+        <button onclick="closeXmlEditor()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm px-6 py-1.5 rounded-lg transition-colors font-medium">Validate &amp; Done</button>
       </div>
     </div>
   </div>
@@ -479,7 +479,26 @@ function initCodeMirror() {
   cmEditor.on('change', () => {
     document.getElementById('xmlInput').value = cmEditor.getValue();
     updateXmlLineCount();
+    validateXmlLive();
   });
+}
+let _xmlValidateTimer = null;
+function validateXmlLive() {
+  clearTimeout(_xmlValidateTimer);
+  _xmlValidateTimer = setTimeout(() => {
+    const xml = (cmEditor ? cmEditor.getValue() : '').trim();
+    const errEl = document.getElementById('xmlError');
+    if (!xml) { errEl.classList.add('hidden'); return; }
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xml, 'application/xml');
+    const parseErr = doc.querySelector('parsererror');
+    if (parseErr) {
+      errEl.textContent = 'XML Error: ' + parseErr.textContent.split('\n')[0];
+      errEl.classList.remove('hidden');
+    } else {
+      errEl.classList.add('hidden');
+    }
+  }, 500);
 }
 function openXmlEditor() {
   document.getElementById('xmlModal').classList.remove('hidden');
@@ -489,6 +508,19 @@ function openXmlEditor() {
   updateXmlLineCount();
 }
 function closeXmlEditor() {
+  const xml = (cmEditor ? cmEditor.getValue() : document.getElementById('xmlInput').value).trim();
+  const errEl = document.getElementById('xmlError');
+  if (xml) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xml, 'application/xml');
+    const parseErr = doc.querySelector('parsererror');
+    if (parseErr) {
+      errEl.textContent = 'Invalid XML — please fix before proceeding: ' + parseErr.textContent.split('\n')[0];
+      errEl.classList.remove('hidden');
+      return;
+    }
+  }
+  errEl.classList.add('hidden');
   document.getElementById('xmlModal').classList.add('hidden');
   updateXmlPreview();
 }
